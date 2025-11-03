@@ -26,7 +26,9 @@ export default function MyPathPage() {
     };
   }).filter(item => item.course !== undefined);
 
-  const inProgressCourses = enrolledCourses.filter(item => item.enrollment.status === "in_progress");
+  const inProgressCourses = enrolledCourses.filter(item => 
+    item.enrollment.status === "active" || item.enrollment.status === "in_progress"
+  );
   const completedCourses = enrolledCourses.filter(item => item.enrollment.status === "completed");
 
   const levelColors = {
