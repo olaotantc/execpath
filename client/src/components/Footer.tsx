@@ -15,26 +15,26 @@ export default function Footer() {
           <div className="space-y-3">
             <h4 className="text-sm font-semibold">Product</h4>
             <ul className="space-y-2">
-              <li><Link href="/features"><a className="text-sm text-muted-foreground hover:text-foreground" data-testid="link-features">Features</a></Link></li>
-              <li><Link href="/pricing"><a className="text-sm text-muted-foreground hover:text-foreground" data-testid="link-pricing">Pricing</a></Link></li>
-              <li><Link href="/integrations"><a className="text-sm text-muted-foreground hover:text-foreground" data-testid="link-integrations">Integrations</a></Link></li>
+              <li><Link href="/features" className="text-sm text-muted-foreground hover:text-foreground" data-testid="link-features">Features</Link></li>
+              <li><Link href="/pricing" className="text-sm text-muted-foreground hover:text-foreground" data-testid="link-pricing">Pricing</Link></li>
+              <li><Link href="/integrations" className="text-sm text-muted-foreground hover:text-foreground" data-testid="link-integrations">Integrations</Link></li>
             </ul>
           </div>
 
           <div className="space-y-3">
             <h4 className="text-sm font-semibold">Company</h4>
             <ul className="space-y-2">
-              <li><Link href="/about"><a className="text-sm text-muted-foreground hover:text-foreground" data-testid="link-about">About</a></Link></li>
-              <li><Link href="/contact"><a className="text-sm text-muted-foreground hover:text-foreground" data-testid="link-contact">Contact</a></Link></li>
-              <li><Link href="/careers"><a className="text-sm text-muted-foreground hover:text-foreground" data-testid="link-careers">Careers</a></Link></li>
+              <li><Link href="/about" className="text-sm text-muted-foreground hover:text-foreground" data-testid="link-about">About</Link></li>
+              <li><Link href="/contact" className="text-sm text-muted-foreground hover:text-foreground" data-testid="link-contact">Contact</Link></li>
+              <li><Link href="/careers" className="text-sm text-muted-foreground hover:text-foreground" data-testid="link-careers">Careers</Link></li>
             </ul>
           </div>
 
           <div className="space-y-3">
             <h4 className="text-sm font-semibold">Legal</h4>
             <ul className="space-y-2">
-              <li><Link href="/privacy"><a className="text-sm text-muted-foreground hover:text-foreground" data-testid="link-privacy">Privacy</a></Link></li>
-              <li><Link href="/terms"><a className="text-sm text-muted-foreground hover:text-foreground" data-testid="link-terms">Terms</a></Link></li>
+              <li><Link href="/privacy" className="text-sm text-muted-foreground hover:text-foreground" data-testid="link-privacy">Privacy</Link></li>
+              <li><Link href="/terms" className="text-sm text-muted-foreground hover:text-foreground" data-testid="link-terms">Terms</Link></li>
             </ul>
           </div>
         </div>

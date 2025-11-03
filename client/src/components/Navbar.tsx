@@ -25,27 +25,19 @@ export default function Navbar() {
     <nav className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container mx-auto flex h-16 items-center justify-between px-4 max-w-[1440px]">
         <div className="flex items-center gap-8">
-          <Link href="/">
-            <a className="flex items-center gap-2 hover-elevate active-elevate-2 rounded-md px-3 py-2 -ml-3" data-testid="link-home">
-              <div className="text-xl font-bold text-primary">ExecPath</div>
-            </a>
+          <Link href="/" className="flex items-center gap-2 hover-elevate active-elevate-2 rounded-md px-3 py-2 -ml-3" data-testid="link-home">
+            <div className="text-xl font-bold text-primary">ExecPath</div>
           </Link>
           
           <div className="hidden md:flex items-center gap-1">
-            <Link href="/goals">
-              <a className="text-sm font-medium text-foreground hover-elevate active-elevate-2 px-3 py-2 rounded-md" data-testid="link-goals">
-                Goals
-              </a>
+            <Link href="/goals" className="text-sm font-medium text-foreground hover-elevate active-elevate-2 px-3 py-2 rounded-md" data-testid="link-goals">
+              Goals
             </Link>
-            <Link href="/courses">
-              <a className="text-sm font-medium text-foreground hover-elevate active-elevate-2 px-3 py-2 rounded-md" data-testid="link-courses">
-                Courses
-              </a>
+            <Link href="/courses" className="text-sm font-medium text-foreground hover-elevate active-elevate-2 px-3 py-2 rounded-md" data-testid="link-courses">
+              Courses
             </Link>
-            <Link href="/calendar">
-              <a className="text-sm font-medium text-foreground hover-elevate active-elevate-2 px-3 py-2 rounded-md" data-testid="link-calendar">
-                Calendar
-              </a>
+            <Link href="/calendar" className="text-sm font-medium text-foreground hover-elevate active-elevate-2 px-3 py-2 rounded-md" data-testid="link-calendar">
+              Calendar
             </Link>
           </div>
         </div>
