@@ -11,22 +11,24 @@ export default function Dashboard() {
   const activeGoals = [
     {
       title: "Master Executive Leadership",
-      description: "Develop strategic thinking, team management, and decision-making skills",
+      description:
+        "Develop strategic thinking, team management, and decision-making skills",
       progress: 65,
       deadline: "Dec 31, 2024",
       milestones: 8,
       completedMilestones: 5,
-      status: "active" as const
+      status: "active" as const,
     },
     {
       title: "Data-Driven Decision Making",
-      description: "Learn to leverage analytics and data science for business strategy",
+      description:
+        "Learn to leverage analytics and data science for business strategy",
       progress: 30,
       deadline: "Jan 15, 2025",
       milestones: 6,
       completedMilestones: 2,
-      status: "active" as const
-    }
+      status: "active" as const,
+    },
   ];
 
   return (
@@ -41,7 +43,10 @@ export default function Dashboard() {
               {/* Page Header */}
               <div className="flex items-center justify-between">
                 <div>
-                  <h1 className="text-[28px] leading-[36px] font-bold mb-2" data-testid="text-dashboard-title">
+                  <h1
+                    className="text-[28px] leading-[36px] font-bold mb-2"
+                    data-testid="text-dashboard-title"
+                  >
                     Welcome back!
                   </h1>
                   <p className="text-base text-muted-foreground">
@@ -59,7 +64,9 @@ export default function Dashboard() {
 
               {/* Active Goals */}
               <div>
-                <h2 className="text-[18px] leading-[26px] font-semibold mb-4">Active Goals</h2>
+                <h2 className="text-[18px] leading-[26px] font-semibold mb-4">
+                  Active Goals
+                </h2>
                 <div className="grid md:grid-cols-2 gap-4">
                   {activeGoals.map((goal, index) => (
                     <GoalCard key={index} {...goal} />
