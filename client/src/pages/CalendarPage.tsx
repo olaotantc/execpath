@@ -2,55 +2,126 @@ import Navbar from "@/components/Navbar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, Clock, Plus, Video, BookOpen } from "lucide-react";
+import { Calendar, Clock, Plus, Trash2, CheckCircle2, Circle } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
+import { useLocation } from "wouter";
+import { useState } from "react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { StudyBlock } from "@shared/schema";
+import { format, startOfWeek, addDays, addWeeks, subWeeks } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 export default function CalendarPage() {
-  //todo: remove mock functionality
-  const upcomingEvents = [
-    {
-      title: "Strategic Decision Making",
-      date: "Mon, Nov 4",
-      time: "9:00 AM - 10:00 AM",
-      type: "Video Lesson",
-      course: "Executive Leadership",
-      color: "bg-chart-1"
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const [currentWeekStart, setCurrentWeekStart] = useState(startOfWeek(new Date(), { weekStartsOn: 1 }));
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [newBlock, setNewBlock] = useState({
+    title: "",
+    startTime: "",
+    endTime: "",
+  });
+
+  const { data: studyBlocks = [], isLoading } = useQuery<StudyBlock[]>({
+    queryKey: ["/api/study-blocks", currentWeekStart.toISOString()],
+    enabled: isAuthenticated,
+    queryFn: async () => {
+      const start = currentWeekStart;
+      const end = addDays(currentWeekStart, 7);
+      const res = await fetch(
+        `/api/study-blocks?start=${start.toISOString()}&end=${end.toISOString()}`,
+        { credentials: "include" }
+      );
+      if (!res.ok) throw new Error("Failed to fetch study blocks");
+      return res.json();
     },
-    {
-      title: "Data Analytics Workshop",
-      date: "Mon, Nov 4",
-      time: "2:00 PM - 3:30 PM",
-      type: "Interactive",
-      course: "Data-Driven Decisions",
-      color: "bg-chart-2"
+  });
+
+  const createBlockMutation = useMutation({
+    mutationFn: async (data: { title: string; startTime: Date; endTime: Date }) => {
+      await apiRequest("POST", "/api/study-blocks", data);
     },
-    {
-      title: "Team Dynamics Case Study",
-      date: "Wed, Nov 6",
-      time: "10:00 AM - 11:00 AM",
-      type: "Reading",
-      course: "Team Leadership",
-      color: "bg-chart-3"
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/study-blocks"] });
+      toast({ title: "Study block created successfully" });
+      setDialogOpen(false);
+      setNewBlock({ title: "", startTime: "", endTime: "" });
     },
-    {
-      title: "Financial Analysis Practice",
-      date: "Wed, Nov 6",
-      time: "3:00 PM - 4:00 PM",
-      type: "Exercise",
-      course: "Financial Management",
-      color: "bg-chart-4"
+    onError: () => {
+      toast({ title: "Failed to create study block", variant: "destructive" });
     },
-    {
-      title: "Leadership Workshop (Live)",
-      date: "Fri, Nov 8",
-      time: "10:00 AM - 11:30 AM",
-      type: "Live Session",
-      course: "Executive Leadership",
-      color: "bg-chart-5"
+  });
+
+  const toggleBlockMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("POST", `/api/study-blocks/${id}/toggle`, undefined);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/study-blocks"] });
+      toast({ title: "Study block updated" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update study block", variant: "destructive" });
+    },
+  });
+
+  const deleteBlockMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/study-blocks/${id}`, undefined);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/study-blocks"] });
+      toast({ title: "Study block deleted" });
+    },
+    onError: () => {
+      toast({ title: "Failed to delete study block", variant: "destructive" });
+    },
+  });
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Navbar />
+        <main className="flex-1 bg-background flex items-center justify-center">
+          <p className="text-muted-foreground">Loading...</p>
+        </main>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    setLocation("/");
+    return null;
+  }
+
+  const handleCreateBlock = () => {
+    if (!newBlock.title || !newBlock.startTime || !newBlock.endTime) {
+      toast({ title: "Please fill all fields", variant: "destructive" });
+      return;
     }
-  ];
+
+    createBlockMutation.mutate({
+      title: newBlock.title,
+      startTime: new Date(newBlock.startTime),
+      endTime: new Date(newBlock.endTime),
+    });
+  };
 
   const weekDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-  const currentWeek = [4, 5, 6, 7, 8, 9, 10];
+  const currentWeek = Array.from({ length: 7 }, (_, i) => addDays(currentWeekStart, i));
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -67,10 +138,62 @@ export default function CalendarPage() {
                 Your scheduled study blocks and upcoming sessions
               </p>
             </div>
-            <Button data-testid="button-schedule-block">
-              <Plus className="h-4 w-4 mr-2" />
-              Schedule Study Block
-            </Button>
+            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+              <DialogTrigger asChild>
+                <Button data-testid="button-schedule-block">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Schedule Study Block
+                </Button>
+              </DialogTrigger>
+              <DialogContent data-testid="dialog-create-study-block">
+                <DialogHeader>
+                  <DialogTitle>Schedule New Study Block</DialogTitle>
+                  <DialogDescription>
+                    Add a dedicated time block for learning
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="title">Title</Label>
+                    <Input
+                      id="title"
+                      placeholder="e.g., Strategic Leadership Review"
+                      value={newBlock.title}
+                      onChange={(e) => setNewBlock({ ...newBlock, title: e.target.value })}
+                      data-testid="input-block-title"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="startTime">Start Time</Label>
+                    <Input
+                      id="startTime"
+                      type="datetime-local"
+                      value={newBlock.startTime}
+                      onChange={(e) => setNewBlock({ ...newBlock, startTime: e.target.value })}
+                      data-testid="input-block-start"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="endTime">End Time</Label>
+                    <Input
+                      id="endTime"
+                      type="datetime-local"
+                      value={newBlock.endTime}
+                      onChange={(e) => setNewBlock({ ...newBlock, endTime: e.target.value })}
+                      data-testid="input-block-end"
+                    />
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setDialogOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button onClick={handleCreateBlock} data-testid="button-confirm-create-block">
+                    Schedule
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </div>
 
           <div className="grid lg:grid-cols-[1fr_380px] gap-6">
@@ -80,10 +203,24 @@ export default function CalendarPage() {
               <Card>
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-lg font-semibold">November 2024</h2>
+                    <h2 className="text-lg font-semibold">
+                      {format(currentWeekStart, "MMMM yyyy")}
+                    </h2>
                     <div className="flex gap-2">
-                      <Button variant="outline" size="sm">Previous</Button>
-                      <Button variant="outline" size="sm">Next</Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCurrentWeekStart(subWeeks(currentWeekStart, 1))}
+                      >
+                        Previous
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCurrentWeekStart(addWeeks(currentWeekStart, 1))}
+                      >
+                        Next
+                      </Button>
                     </div>
                   </div>
 
@@ -95,10 +232,13 @@ export default function CalendarPage() {
                         <div
                           className={`
                             w-full aspect-square rounded-md flex items-center justify-center text-sm font-medium
-                            ${currentWeek[index] === 4 ? 'bg-primary text-primary-foreground' : 'hover-elevate active-elevate-2 cursor-pointer'}
+                            ${format(currentWeek[index], "yyyy-MM-dd") === format(new Date(), "yyyy-MM-dd")
+                              ? "bg-primary text-primary-foreground"
+                              : "hover-elevate active-elevate-2 cursor-pointer"
+                            }
                           `}
                         >
-                          {currentWeek[index]}
+                          {format(currentWeek[index], "d")}
                         </div>
                       </div>
                     ))}
@@ -106,87 +246,101 @@ export default function CalendarPage() {
                 </CardContent>
               </Card>
 
-              {/* Events List */}
+              {/* Study Blocks List */}
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg font-semibold">Scheduled Events</CardTitle>
+                  <CardTitle className="text-lg font-semibold">Scheduled Study Blocks</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-3">
-                    {upcomingEvents.map((event, index) => (
-                      <div
-                        key={index}
-                        className="flex gap-4 p-4 rounded-lg border hover-elevate active-elevate-2 cursor-pointer"
-                        data-testid={`event-${index}`}
-                      >
-                        <div className={`w-1 rounded-full ${event.color}`} />
-                        <div className="flex-1">
-                          <div className="flex items-start justify-between gap-4 mb-2">
-                            <h3 className="text-sm font-medium">{event.title}</h3>
-                            <Badge variant="outline" className="text-xs">
-                              {event.type}
-                            </Badge>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                            <div className="flex items-center gap-1">
-                              <Calendar className="h-3 w-3" />
-                              <span>{event.date}</span>
+                  {isLoading ? (
+                    <div className="text-center py-8">
+                      <p className="text-muted-foreground">Loading study blocks...</p>
+                    </div>
+                  ) : studyBlocks.length === 0 ? (
+                    <div className="text-center py-8">
+                      <p className="text-muted-foreground">No study blocks scheduled for this week</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {studyBlocks.map((block) => (
+                        <div
+                          key={block.id}
+                          className="flex gap-4 p-4 rounded-lg border hover-elevate active-elevate-2"
+                          data-testid={`study-block-${block.id}`}
+                        >
+                          <div className="flex-1">
+                            <div className="flex items-start justify-between gap-4 mb-2">
+                              <h3 className="text-sm font-medium">{block.title}</h3>
+                              <div className="flex gap-2">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => toggleBlockMutation.mutate(block.id)}
+                                  data-testid={`button-toggle-block-${block.id}`}
+                                >
+                                  {block.completed ? (
+                                    <CheckCircle2 className="h-4 w-4 text-chart-2" />
+                                  ) : (
+                                    <Circle className="h-4 w-4" />
+                                  )}
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => deleteBlockMutation.mutate(block.id)}
+                                  data-testid={`button-delete-block-${block.id}`}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-1">
-                              <Clock className="h-3 w-3" />
-                              <span>{event.time}</span>
+                            <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                              <div className="flex items-center gap-1">
+                                <Calendar className="h-3 w-3" />
+                                <span>{format(new Date(block.startTime), "EEE, MMM d")}</span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <Clock className="h-3 w-3" />
+                                <span>
+                                  {format(new Date(block.startTime), "h:mm a")} -{" "}
+                                  {format(new Date(block.endTime), "h:mm a")}
+                                </span>
+                              </div>
                             </div>
-                          </div>
-                          <div className="text-xs text-muted-foreground mt-1">
-                            {event.course}
                           </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </div>
 
-            {/* Sidebar - Calendar Stats */}
+            {/* Sidebar - Quick Stats */}
             <div className="space-y-4">
               <Card>
                 <CardHeader>
                   <CardTitle className="text-lg font-semibold">This Week</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Total Study Time</span>
-                    <span className="text-lg font-bold">8.5 hrs</span>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-muted-foreground">Total Blocks</span>
+                      <span className="text-lg font-semibold">{studyBlocks.length}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-muted-foreground">Completed</span>
+                      <span className="text-lg font-semibold">
+                        {studyBlocks.filter((b) => b.completed).length}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-muted-foreground">Remaining</span>
+                      <span className="text-lg font-semibold">
+                        {studyBlocks.filter((b) => !b.completed).length}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Scheduled Blocks</span>
-                    <span className="text-lg font-bold">8</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Completed</span>
-                    <span className="text-lg font-bold text-chart-2">3</span>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg font-semibold">Quick Actions</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  <Button variant="outline" className="w-full justify-start" data-testid="button-sync-calendar">
-                    <Calendar className="h-4 w-4 mr-2" />
-                    Sync Google Calendar
-                  </Button>
-                  <Button variant="outline" className="w-full justify-start" data-testid="button-auto-schedule">
-                    <Clock className="h-4 w-4 mr-2" />
-                    Auto-Schedule This Week
-                  </Button>
-                  <Button variant="outline" className="w-full justify-start" data-testid="button-adjust-preferences">
-                    <Video className="h-4 w-4 mr-2" />
-                    Adjust Preferences
-                  </Button>
                 </CardContent>
               </Card>
             </div>

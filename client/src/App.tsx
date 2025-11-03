@@ -8,6 +8,7 @@ import LandingPage from "@/pages/LandingPage";
 import Dashboard from "@/pages/Dashboard";
 import CoursesPage from "@/pages/CoursesPage";
 import CalendarPage from "@/pages/CalendarPage";
+import GoalsPage from "@/pages/GoalsPage";
 
 function Router() {
   return (
@@ -16,7 +17,7 @@ function Router() {
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/courses" component={CoursesPage} />
       <Route path="/calendar" component={CalendarPage} />
-      <Route path="/goals" component={Dashboard} />
+      <Route path="/goals" component={GoalsPage} />
       <Route component={NotFound} />
     </Switch>
   );
