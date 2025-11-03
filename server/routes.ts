@@ -14,6 +14,8 @@ import {
 import { z } from "zod";
 import { db } from "../db/index";
 import { eq } from "drizzle-orm";
+import { createCalendarEvent, updateCalendarEvent, deleteCalendarEvent } from "./googleCalendar";
+import { generateCourseRecommendations } from "./openai";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication
@@ -269,7 +271,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         startTime: new Date(req.body.startTime),
         endTime: new Date(req.body.endTime),
       });
-      const block = await storage.createStudyBlock(validated);
+      
+      // Sync with Google Calendar
+      const googleEventId = await createCalendarEvent(
+        validated.title,
+        validated.startTime,
+        validated.endTime
+      );
+      
+      const block = await storage.createStudyBlock({
+        ...validated,
+        googleEventId,
+      });
       res.json(block);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -291,6 +304,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const updates = { ...req.body };
     if (updates.startTime) updates.startTime = new Date(updates.startTime);
     if (updates.endTime) updates.endTime = new Date(updates.endTime);
+    
+    // Sync with Google Calendar if event exists
+    if (block[0].googleEventId) {
+      await updateCalendarEvent(
+        block[0].googleEventId,
+        updates.title || block[0].title,
+        updates.startTime || block[0].startTime,
+        updates.endTime || block[0].endTime
+      );
+    }
     
     const updated = await storage.updateStudyBlock(parseInt(req.params.id), updates);
     res.json(updated);
@@ -318,6 +341,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(403).json({ message: "Forbidden" });
     }
     
+    // Sync with Google Calendar if event exists
+    if (block[0].googleEventId) {
+      await deleteCalendarEvent(block[0].googleEventId);
+    }
+    
     const deleted = await storage.deleteStudyBlock(parseInt(req.params.id));
     res.json({ success: true });
   });
@@ -327,6 +355,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const userId = req.user.claims.sub;
     const recommendations = await storage.getRecommendationsByUserId(userId);
     res.json(recommendations);
+  });
+
+  app.post("/api/recommendations/generate", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // Get user's goals and available courses
+      const goals = await storage.getGoalsByUserId(userId);
+      const courses = await storage.getAllCourses();
+      
+      if (goals.length === 0) {
+        return res.json({ message: "No goals found. Please create goals first." });
+      }
+      
+      // Clear existing recommendations to prevent duplicates
+      const existingRecs = await storage.getRecommendationsByUserId(userId);
+      for (const rec of existingRecs) {
+        await storage.deleteRecommendation(rec.id);
+      }
+      
+      // Generate AI recommendations
+      const aiRecommendations = await generateCourseRecommendations(
+        goals.map(g => ({ title: g.title, description: g.description })),
+        courses.map(c => ({ id: c.id, title: c.title, description: c.description, provider: c.provider, level: c.level }))
+      );
+      
+      // Save recommendations to database
+      const savedRecommendations = [];
+      for (const rec of aiRecommendations) {
+        const course = courses.find(c => c.id === rec.courseId);
+        if (course) {
+          const saved = await storage.createRecommendation({
+            userId,
+            courseId: rec.courseId,
+            reasoning: rec.reasoning,
+          });
+          savedRecommendations.push(saved);
+        }
+      }
+      
+      res.json(savedRecommendations);
+    } catch (error) {
+      console.error("Error generating recommendations:", error);
+      res.status(500).json({ message: "Failed to generate recommendations" });
+    }
   });
 
   app.post("/api/recommendations", isAuthenticated, async (req: any, res: Response) => {

@@ -55,7 +55,7 @@ export default function CalendarPage() {
       await apiRequest("POST", "/api/study-blocks", data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/study-blocks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/study-blocks"], exact: false });
       toast({ title: "Study block created successfully" });
       setDialogOpen(false);
       setNewBlock({ title: "", startTime: "", endTime: "" });
@@ -70,7 +70,7 @@ export default function CalendarPage() {
       await apiRequest("POST", `/api/study-blocks/${id}/toggle`, undefined);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/study-blocks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/study-blocks"], exact: false });
       toast({ title: "Study block updated" });
     },
     onError: () => {
@@ -83,7 +83,7 @@ export default function CalendarPage() {
       await apiRequest("DELETE", `/api/study-blocks/${id}`, undefined);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/study-blocks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/study-blocks"], exact: false });
       toast({ title: "Study block deleted" });
     },
     onError: () => {

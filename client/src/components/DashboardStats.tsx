@@ -1,28 +1,62 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { TrendingUp, Clock, Target } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
+import type { Goal, StudyBlock } from "@shared/schema";
 
 export default function DashboardStats() {
-  //todo: remove mock functionality
+  const { isAuthenticated } = useAuth();
+
+  const { data: goals = [] } = useQuery<Goal[]>({
+    queryKey: ["/api/goals"],
+    enabled: isAuthenticated,
+  });
+
+  const { data: studyBlocks = [] } = useQuery<StudyBlock[]>({
+    queryKey: ["/api/study-blocks"],
+    enabled: isAuthenticated,
+    queryFn: async () => {
+      const res = await fetch("/api/study-blocks", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch study blocks");
+      return res.json();
+    },
+  });
+
+  // Calculate average progress across all goals
+  const averageProgress = goals.length > 0
+    ? Math.round(goals.reduce((sum, goal) => sum + goal.progress, 0) / goals.length)
+    : 0;
+
+  // Calculate completed study blocks this week
+  const now = new Date();
+  const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const completedThisWeek = studyBlocks.filter(
+    (block) => block.completed && new Date(block.createdAt) >= weekAgo
+  ).length;
+
+  // Calculate active goals
+  const activeGoals = goals.filter((goal) => goal.status === "active").length;
+
   const stats = [
     {
       icon: TrendingUp,
       label: "Progress",
-      value: "68%",
-      subtext: "Overall completion",
+      value: `${averageProgress}%`,
+      subtext: "Average across goals",
       color: "text-primary"
     },
     {
       icon: Clock,
-      label: "Study Hours",
-      value: "12.5",
-      subtext: "This week",
+      label: "Study Blocks",
+      value: completedThisWeek.toString(),
+      subtext: "Completed this week",
       color: "text-chart-2"
     },
     {
       icon: Target,
-      label: "Next Milestone",
-      value: "3 days",
-      subtext: "Strategic Leadership",
+      label: "Active Goals",
+      value: activeGoals.toString(),
+      subtext: `${goals.length} total`,
       color: "text-chart-3"
     }
   ];

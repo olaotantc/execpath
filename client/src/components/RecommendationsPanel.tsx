@@ -1,30 +1,38 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Sparkles, Plus } from "lucide-react";
+import { Sparkles, Plus, Loader2 } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { Recommendation } from "@shared/schema";
 
 export default function RecommendationsPanel() {
-  //todo: remove mock functionality
-  const recommendations = [
-    {
-      title: "Negotiation Strategies",
-      provider: "Stanford Online",
-      match: 95,
-      duration: "4 weeks"
+  const { isAuthenticated } = useAuth();
+  const { toast } = useToast();
+
+  const { data: recommendations = [], isLoading } = useQuery<Recommendation[]>({
+    queryKey: ["/api/recommendations"],
+    enabled: isAuthenticated,
+  });
+
+  const generateRecommendationsMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", "/api/recommendations/generate", undefined);
     },
-    {
-      title: "Financial Decision Making",
-      provider: "MIT OpenCourseWare",
-      match: 88,
-      duration: "6 weeks"
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/recommendations"] });
+      toast({ title: "AI recommendations generated successfully!" });
     },
-    {
-      title: "Team Dynamics",
-      provider: "Coursera",
-      match: 82,
-      duration: "3 weeks"
-    }
-  ];
+    onError: () => {
+      toast({
+        title: "Failed to generate recommendations",
+        description: "Make sure you have active goals first",
+        variant: "destructive",
+      });
+    },
+  });
 
   return (
     <Card data-testid="card-recommendations">
@@ -35,35 +43,66 @@ export default function RecommendationsPanel() {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="space-y-3">
-          {recommendations.map((course, index) => (
-            <div
-              key={index}
-              className="p-4 rounded-lg border hover-elevate transition-all duration-200"
-              data-testid={`recommendation-${index}`}
+        {isLoading ? (
+          <div className="text-center py-8">
+            <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2 text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">Loading recommendations...</p>
+          </div>
+        ) : recommendations.length === 0 ? (
+          <div className="text-center py-8">
+            <p className="text-sm text-muted-foreground mb-4">
+              No recommendations yet
+            </p>
+            <Button
+              size="sm"
+              onClick={() => generateRecommendationsMutation.mutate()}
+              disabled={generateRecommendationsMutation.isPending}
+              data-testid="button-generate-recommendations"
             >
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex-1">
-                    <h4 className="text-sm font-medium mb-1">{course.title}</h4>
-                    <p className="text-xs text-muted-foreground">{course.provider}</p>
+              {generateRecommendationsMutation.isPending ? (
+                <>
+                  <Loader2 className="h-3 w-3 mr-2 animate-spin" />
+                  Generating...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-3 w-3 mr-2" />
+                  Generate AI Recommendations
+                </>
+              )}
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {recommendations.slice(0, 3).map((rec, index) => (
+              <div
+                key={rec.id}
+                className="p-4 rounded-lg border hover-elevate transition-all duration-200"
+                data-testid={`recommendation-${rec.id}`}
+              >
+                <div className="space-y-2">
+                  <div className="text-xs text-muted-foreground italic">
+                    {rec.reasoning || "Recommended based on your goals"}
                   </div>
-                  <Badge className="bg-primary/10 text-primary border-primary/20 border text-xs">
-                    {course.match}% match
-                  </Badge>
-                </div>
-                
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-muted-foreground">{course.duration}</span>
-                  <Button size="sm" variant="outline" data-testid={`button-add-${index}`}>
-                    <Plus className="h-3 w-3 mr-1" />
-                    Add
+                  <Button size="sm" variant="outline" className="w-full" data-testid={`button-view-course-${rec.id}`}>
+                    View Course
                   </Button>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+            {recommendations.length > 3 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full"
+                onClick={() => generateRecommendationsMutation.mutate()}
+                disabled={generateRecommendationsMutation.isPending}
+              >
+                Generate New Recommendations
+              </Button>
+            )}
+          </div>
+        )}
       </CardContent>
     </Card>
   );
