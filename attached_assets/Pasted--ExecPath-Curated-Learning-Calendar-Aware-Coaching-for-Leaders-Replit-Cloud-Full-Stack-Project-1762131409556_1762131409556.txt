@@ -1,0 +1,550 @@
+# ExecPath — Curated Learning, Calendar-Aware Coaching for Leaders - Replit Cloud Full-Stack Project
+
+## 🚀 Replit Cloud Deployment Setup
+
+**Production-ready cloud configuration:**
+- **Environment Variables**: Configure in Secrets tab (never hardcode API keys)
+- **Package.json**: Set up "start" script for auto-deployment
+- **Port Configuration**: Use `process.env.PORT || 3000` (Replit auto-assigns ports)
+- **Error Handling**: Implement proper try-catch and error responses
+- **Health Checks**: Add `/health` endpoint for monitoring
+- **Performance**: Optimize bundle size for faster cold starts
+- **Database**: Use Replit Database or connect to external MongoDB/PostgreSQL
+
+## 🎯 Project Overview
+
+Learning Discovery
+
+A Notion-like executive coaching assistant that combines goal-setting, course discovery, calendar integration, and reminders.
+
+**Core Mechanics:** Users define high-level goals and break them into measurable milestones; the app recommends curated courses and learning paths. It syncs with their calendar to automatically schedule study blocks and pushes context-aware reminders and progress nudges.
+
+**Key Challenges:** 
+
+- Course metadata aggregation and licensing complexities
+
+- Seamless calendar and SSO integration
+
+- Engagement without notification fatigue
+
+**Similar Products:** 
+
+- **Notion** - Flexible goal tracking and workspace useful for executive planning.
+
+- **Coursera** - Large course catalogs and curated learning paths.
+
+- **Google Calendar** - Widely used calendar for scheduling and reminders integration.
+
+**Proposed Differentiator:** Executive-focused, curated course matching, calendar-aware scheduling and concise nudges tailored to limited schedules, with enterprise SSO and reporting
+
+## 🎨 UI/UX Implementation Guide
+
+**UI/UX Specifications:**
+**Hero Section Specifications:** 
+
+- **Container:** full-width hero, max-height: 600px; layout: two-column grid (calendar preview left 56%, recommended path right 40%); padding: 48px 32px; overlay linear-gradient: background-image: linear-gradient(180deg, rgba(2,8,23,0.03) 0%, rgba(2,8,23,0.00) 100%);
+
+- **Headline:** Inter 22px weight 600, line-height 30px; Subheadline: Inter 16px weight 400 line-height 24px; CTA primary: filled Primary #0A66FF with white text, height 44px, border-radius 6px; Secondary CTA: outline with Secondary color #1F2937.
+
+- **Calendar preview:** responsive full-bleed mini-calendar component (340px min-width on desktop) showing scheduled study blocks; recommended path card: stacked cards with progress bars and primary CTA "Add to calendar".
+
+**Complete Color System:** 
+
+- **Background:** #FAFBFC (base)
+
+- **Surface/Card:** #FFFFFF
+
+- **Border/Divider:** #E6E9EE
+
+- **Text Primary:** #1F2937 (WCAG AA with Background)
+
+- **Text Secondary:** #6B7280
+
+- **Primary:** #0A66FF (hover: #0958E6; active: #084FC0)
+
+- **Secondary:** #1F2937 (hover: #111827)
+
+- **Accent:** #F59E0B (success/cta accent)
+
+- **Success:** #10B981 (hover: #0EA46C)
+
+- **Error:** #EF4444
+
+- **States:** Primary Hover: #0958E6; Primary Active: #084FC0; Disabled: #9CA3AF
+
+- **Contrast notes:** Primary on white: 5.4:1 (passes WCAG AA for normal text); Text Primary on Background: 12:1.
+
+**Full Typography Scale:** 
+
+- **Font families:** Headings/Body = Inter, Code = Source Code Pro
+
+- **Display / Page Title:** Inter 28px / 36px, weight 700, letter-spacing -0.01em
+
+- **H1:** Inter 22px / 30px weight 600
+
+- **H2:** Inter 18px / 26px weight 600
+
+- **H3:** Inter 16px / 24px weight 600
+
+- **Body Large:** Inter 16px / 24px weight 400
+
+- **Body Regular:** Inter 14px / 20px weight 400
+
+- **Caption:** Inter 12px / 16px weight 400
+
+- **Code/Monospace:** Source Code Pro 13px / 18px
+
+**Component Library:** 
+
+- **Buttons:** Primary (height 44px, padding 0 20px, border-radius 6px, box-shadow none, transition 160ms cubic-bezier(0.4,0,0.2,1)); Secondary outline (2px border #E6E9EE); Disabled opacity 0.5.
+
+- **Inputs:** Height 42px, border-radius 6px, padding 0 12px, focus ring 2px solid rgba(10,102,255,0.18).
+
+- **Cards:** Border-radius 14px, padding 16px, background #FFFFFF, subtle shadow: 0 4px 10px rgba(2,8,23,0.04).
+
+- **Avatars:** 40px/32px sizes, circle; badges small with Accent color.
+
+- **Modals:** Max-width 720px, border-radius 12px, overlay rgba(2,8,23,0.4), close button top-right
+
+- **Data Table:** Resizable columns, dense rows 48px height, row hover #F8FAFC, sticky header with backdrop blur.
+
+**Layout System:** 
+
+- **Grid:** Desktop ≥1280px: 3-column (260px nav, auto main, 340px insight rail); 992–1279px: 2-column (260px nav, content); <992px: single column with sticky header.
+
+- **Container max-width:** 1440px centered; gutters: 20px; spacing scale: 4 / 8 / 12 / 16 / 20 / 24 / 32 / 48.
+
+- **CSS primitives:** Use CSS Grid for page-level layout, Flexbox for component-level alignment.
+
+**Interaction Patterns:** 
+
+- **Transitions:** 160ms cubic-bezier(0.4,0,0.2,1) for hover/focus; 240ms for modal open/close; subtle micro-interactions for scheduling (pulse on confirm).
+
+- **Hover:** Elevate card shadow and move Y -2px; Focus: 2px focus ring; Disabled: 50% opacity.
+
+- **Loading patterns:** Skeleton cards for async content, inline spinner 16px for action buttons.
+
+Application Structure
+
+**Screen Breakdown:** 
+
+- Landing / Marketing Page
+
+- Signup / SSO Onboarding
+
+- Onboarding Assessment (skill-gap assessment)
+
+- Workspace Dashboard (goal & milestone overview)
+
+- Goal Editor (rich editor for goal/milestone hierarchy)
+
+- Course Catalog / Aggregator
+
+- Learning Path Viewer
+
+- Calendar Sync & Scheduling UI
+
+- Notifications / Nudges Center
+
+- Admin / L&D Panel (cohort management, reports)
+
+- Settings (SSO, calendar connections, profile, preferences)
+
+**Page Layouts:** 
+
+**Landing Page:** 
+
+- Top nav (logo left, product links center, CTA right)
+
+- Hero (calendar preview left, recommended path right)
+
+- Feature highlights (3-column)
+
+- Enterprise logos / social proof
+
+- Footer
+
+**Dashboard:** 
+
+- Left sidebar nav (260px) with Goals, Paths, Calendar, Reports
+
+- **Main area:** Hero of active goal, progress widgets (3 cards), upcoming study blocks list
+
+- **Right rail (340px):** Personalized recommendations, quick actions
+
+**Goal Editor:** 
+
+- **Top:** Goal header with title, owner, deadline, progress
+
+- **Body:** Rich editor (TipTap) + milestone list with inline effort/time estimates
+
+- **Right:** Suggest courses, estimate time-to-complete, auto-schedule button
+
+**Course Catalog:** 
+
+- Search & filters (provider, duration, level, entitlement)
+
+- **Result list:** normalized metadata cards with licensing flag and add-to-path
+
+**Admin Panel:** 
+
+- Cohort table, assignment tools, reports export, licensing dashboard
+
+**Component Hierarchy:** 
+
+App
+
+- NavBar
+
+- Logo
+
+- MainMenu
+
+- UserMenu (profile, settings)
+
+- Sidebar
+
+- NavItems
+
+- PageContainer
+
+- PageHeader
+
+- ContentGrid
+
+- Widgets / Cards
+
+- MainEditor
+
+- RightRail
+
+- Recommendations
+
+- Modals
+
+- SchedulerModal
+
+- CourseDetailModal
+
+**User Flows:** 
+
+**New User Journey:** Landing → Signup (SSO or email) → Onboarding assessment → Skill-gap results → Generated learning path → Accept path → Auto-schedule study blocks → Dashboard
+
+**Authentication Flow:** Login → OAuth SSO (SAML/OIDC) or Supabase email → Session created in Supabase → Redirect to Dashboard
+
+**Scheduling Flow:** User grants Calendar OAuth → System analyzes free/busy via API → Suggest study blocks → User confirms → Create events with metadata and reminders → If conflict appears, automatic reschedule attempts; user notified
+
+**Wireframe Descriptions:** 
+
+**Dashboard Screen:** 
+
+- **Top:** sticky header with search and user menu
+
+- **Left:** vertical sidebar with icons and labels
+
+- **Main:** three stat cards (progress %, study hours this week, next milestone), below: goal timeline (horizontal), and activity feed
+
+- **Right:** recommendations rail with "Add to calendar" CTA and course cards
+
+**Technical Architecture:**
+**Tech stack:** 
+
+- **Frontend:** Next.js + React, TipTap rich text for workspace
+
+- **Backend:** Supabase (Postgres DB, Auth, Edge Functions) + small Next.js API routes for orchestration
+
+- **Hosting:** Frontend on Vercel, Supabase managed services for DB and functions
+
+- **Integrations:** Google Calendar API, Microsoft Graph, Coursera API, SendGrid/Twilio
+
+High-level text architecture diagram:
+
+Client (Browser - Next.js) -> Next.js API Routes / Supabase Edge Functions -> Supabase Postgres (data) & Auth
+
+- Scheduler Worker (Edge Function / Cron) -> Calendar APIs (Google / Microsoft) [OAuth tokens stored encrypted in Supabase]
+
+- Course Ingestion Pipeline -> Coursera API -> Normalized metadata stored in Postgres
+
+- Notifications Service -> SendGrid/Twilio
+
+- Admin Reports -> Aggregation queries in Postgres -> CSV/PDF export
+
+**Notes:** 
+
+- Use RLS in Postgres for multi-tenant data isolation (tenant_id column); store OAuth refresh tokens encrypted and rotate keys.
+
+- Use short-lived JWT issued by Supabase for session management; validate at API routes.
+
+**⚠️ Replit Cloud Considerations:**
+- All file paths must be relative (not absolute)
+- Use environment variables for configuration
+- Database connections should handle reconnection
+- Implement graceful shutdown handling
+
+**Feature Requirements:**
+**Must-have:** 
+
+- Structured Goals & Milestones Workspace — hierarchical goal editor, milestone CRUD, progress widgets, TipTap rich text editing, templates.
+
+- Calendar Sync & Automated Scheduling — OAuth integration for Google Calendar and Microsoft Graph, free/busy analysis, create/update/delete study events, conflict resolution.
+
+- Curated Course Aggregator — normalized metadata ingestion (Coursera), licensing flags, searchable catalog, add-to-path and link-out/enroll actions.
+
+- Skill-Gap Analysis & Path Generator — short assessment, competency map, auto-generated prioritized learning paths with time estimates.
+
+**Should-have:** 
+
+- Notifications & Nudges Engine — adaptive reminders, quiet-hours, frequency caps, snooze/reschedule flows.
+
+- Admin / L&D Panel — cohort assignment, progress reports, entitlement dashboard.
+
+**Could-have:** 
+
+- In-app course playback or embedding (subject to licensing) — lightweight viewer or LTI integration.
+
+- Smart summaries & micro-learning snippets generated from course metadata.
+
+**Won't-have (MVP):** 
+
+- Full enterprise procurement workflow (complex licensing purchase flows) — will surface entitlement flags and links to purchase; procurement automation deferred.
+
+**External Dependencies:**
+Google Calendar API
+
+- **Purpose:** Bidirectional calendar sync, create/read/update/delete events, free/busy queries.
+
+- **Auth:** OAuth 2.0 (scopes: https://www.googleapis.com/auth/calendar, https://www.googleapis.com/auth/calendar.events)
+
+- **Rate limits:** Default per-project quotas; expect 10k requests/day for MVP or use exponential backoff; monitor via Google Cloud Console.
+
+- **Notes:** Must implement incremental sync and handle hosted domain-wide delegation for enterprise G Suite via service account (if required).
+
+Microsoft Graph API (Outlook/Exchange)
+
+- **Purpose:** Calendar and mail integration for Microsoft 365/Exchange.
+
+- **Auth:** OAuth 2.0 / Azure AD (scopes: Calendars.ReadWrite, offline_access, User.Read)
+
+- **Rate limits:** Throttling applies per-tenant; implement retry-after handling.
+
+- **Notes:** Support delegated permission flows and tenant admin consent for enterprise deployment.
+
+Coursera API
+
+- **Purpose:** Catalog metadata, course details, entitlement/licensing metadata (if available).
+
+- **Auth:** API key / OAuth depending on provider terms (TBD by Coursera partnership)
+
+- **Rate limits & costs:** TBD (contract dependent); implement normalization pipeline and cache/store metadata in Postgres.
+
+Supabase (Auth, Postgres, Edge Functions)
+
+- **Purpose:** Primary auth/session store (MVP), database for goals/courses/mappings, serverless functions for scheduled tasks.
+
+- **Auth:** Supabase Auth (OAuth + email); for enterprise SSO use OIDC/SAML via proxy or enterprise integration (TBD).
+
+- **Rate limits:** Supabase plan dependent.
+
+Notifications
+
+- SendGrid (email) / Twilio (SMS) for nudges and reminders
+
+- **Auth:** API keys; Rate limits / costs: per provider plan; throttle notifications and implement preference controls.
+
+**Other integrations/notes:** 
+
+- **SSO:** Support SAML or OIDC via enterprise onboarding (delegated to Supabase/third-party SSO broker); admin console must accept metadata.
+
+- **Logging/Observability:** Use Vercel/Supabase logs and simple observability (Sentry for errors).
+
+**⚠️ Cloud Integration Notes:**
+- Store all API keys in Replit Secrets
+- Ensure external services are accessible from Replit cloud
+- Test CORS settings for browser-based API calls
+- Implement retry logic for unreliable external services
+
+**Personas:**
+Persona
+
+ | User Story
+
+ | Acceptance Criteria
+
+ | 
+C-suite Executive
+
+ | As an executive, I want to define 2-3 strategic goals, break them into measurable milestones, and see a concise weekly study plan that fits my calendar so I make progress without manual scheduling.
+
+ | 
+- Create goal with title/description
+
+- Add milestones with deadlines and effort estimates
+
+- System generates 1-2 study blocks/week and writes to calendar if the user grants access
+
+- Conflicting meetings are avoided and reschedules occur automatically with notification
+
+- User can mark milestone progress and see updated dashboard widgets
+
+- Notifications limited to 3/week per milestone.
+
+ | 
+Senior Manager
+
+ | As a senior manager, I want personalized learning paths based on a short skill assessment so I can prepare for promotion with measurable outcomes.
+
+ | 
+- Skill assessment completed in <
+
+- 10 minutes
+
+- Learning path shows 3-6 prioritized courses mapped to milestones
+
+- Estimated time-to-complete displayed
+
+- Option to accept path and auto-schedule study blocks into calendar
+
+- Progress syncs to milestones and percent-complete updates in dashboard.
+
+ | 
+
+- HR &
+
+- L&
+
+- D Admin
+
+ | 
+- As an L&
+
+- D manager, I want to assign curated paths to cohorts, track progress, and view aggregate reports so I can report ROI to stakeholders.
+
+ | 
+- Admin can create cohort and assign path to >
+
+- =1 users
+
+- System aggregates cohort completion, average time spent, and milestone completion rate
+
+- Exports CSV/PDF report
+
+- Entitlement/licensing flags show which users require purchase/approval for courses.
+
+ | 
+Founder
+
+ | As a founder, I want concise course recommendations for a targeted skill (e.g., finance) and automatic micro-learning sessions scheduled during low-cognitive load windows.
+
+ | 
+- User selects skill/topic
+
+- System returns 3 curated executive-level course options with metadata and time estimates
+
+- Auto-scheduling suggests 25–45 minute study blocks in morning or lunch slots per user preference
+
+- Reminders are adaptive (snooze/skip) and maintain a 2-notification/day cap.
+
+ |
+
+KPI
+
+ | Target (90-day pilot)
+
+ | Segment
+
+ | Business outcome
+
+ | 
+Weekly Active Users (WAU)
+
+ | 20% of pilot seats (target 200 WAU)
+
+ | C-suite / Managers
+
+ | Demonstrate habitual usage
+
+ | 
+Study-blocks scheduled per user / week
+
+ | 2 scheduled blocks
+
+ | Executives / Managers
+
+ | Increase learning time without calendar friction
+
+ | 
+Course engagement (started after recommendation)
+
+ | 30% of recommended courses started
+
+ | Founders / Managers
+
+ | Validate recommendation relevance
+
+ | 
+Milestone completion rate
+
+ | 40% within defined deadlines
+
+ | 
+- HR &
+
+- L&
+
+- D cohorts
+
+ | 
+- Show measurable outcomes for L&
+
+- D
+
+ | 
+Reduction in schedule conflicts (auto-reschedule success)
+
+ | 90% automated reschedules succeed without user override
+
+ | All calendar-integrated users
+
+ | Minimize manual scheduling overhead
+
+ | 
+NPS (pilot cohort)
+
+ | 
+- >
+
+- = 30
+
+ | 
+- Executives &
+
+- Managers
+
+ | Product-market fit signal
+
+ | 
+Enterprise SSO adoption
+
+ | 3 pilot enterprise customers with SSO
+
+ | 
+- HR &
+
+- L&
+
+- D
+
+ | Validate enterprise readiness
+
+ |
+
+## 💡 Replit Cloud Development Tips
+
+**Best practices for Replit deployment:**
+- Use `.replit` file to configure run command and language
+- Enable "Always On" for production apps (paid feature)
+- Monitor resource usage (CPU/Memory) in Replit dashboard
+- Use Replit Database for quick prototypes, external DB for production
+- Test thoroughly - Replit environment may differ from local
+- Set up custom domain for professional deployment
+- Implement logging for debugging cloud-specific issues
