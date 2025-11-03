@@ -4,21 +4,27 @@ import { Badge } from "@/components/ui/badge";
 import { Clock, BookOpen, Calendar } from "lucide-react";
 
 interface CourseCardProps {
+  courseId: number;
   title: string;
   provider: string;
   duration: string;
   level: "Beginner" | "Intermediate" | "Advanced";
   description: string;
   enrolled?: boolean;
+  onEnroll?: (courseId: number) => void;
+  isEnrolling?: boolean;
 }
 
 export default function CourseCard({
+  courseId,
   title,
   provider,
   duration,
   level,
   description,
-  enrolled = false
+  enrolled = false,
+  onEnroll,
+  isEnrolling = false
 }: CourseCardProps) {
   const levelColors = {
     Beginner: "bg-chart-2/10 text-chart-2 border-chart-2/20",
@@ -63,8 +69,13 @@ export default function CourseCard({
               </Button>
             ) : (
               <>
-                <Button className="flex-1" data-testid="button-add-path">
-                  Add to Path
+                <Button 
+                  className="flex-1" 
+                  onClick={() => onEnroll?.(courseId)}
+                  disabled={isEnrolling}
+                  data-testid="button-add-path"
+                >
+                  {isEnrolling ? "Adding..." : "Add to Path"}
                 </Button>
                 <Button variant="outline" size="icon" data-testid="button-schedule">
                   <Calendar className="h-4 w-4" />

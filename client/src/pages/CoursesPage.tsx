@@ -4,15 +4,44 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, Filter } from "lucide-react";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import type { Course } from "@shared/schema";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { Course, Enrollment } from "@shared/schema";
 
 export default function CoursesPage() {
   const [searchQuery, setSearchQuery] = useState("");
+  const { toast } = useToast();
 
   const { data: courses = [], isLoading } = useQuery<Course[]>({
     queryKey: ["/api/courses"],
   });
+
+  const { data: enrollments = [] } = useQuery<Enrollment[]>({
+    queryKey: ["/api/enrollments"],
+  });
+
+  const enrollMutation = useMutation({
+    mutationFn: async (courseId: number) => {
+      await apiRequest("POST", "/api/enrollments", { courseId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/enrollments"] });
+      toast({
+        title: "Course added to your path",
+        description: "You can now track your progress on this course",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Failed to add course",
+        description: "Please try again",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const enrolledCourseIds = new Set(enrollments.map(e => e.courseId));
 
   const filteredCourses = courses.filter((course) =>
     searchQuery
@@ -72,12 +101,15 @@ export default function CoursesPage() {
               {filteredCourses.map((course) => (
                 <CourseCard
                   key={course.id}
+                  courseId={course.id}
                   title={course.title}
                   provider={course.provider}
                   duration={course.duration}
                   level={course.level as "Beginner" | "Intermediate" | "Advanced"}
                   description={course.description || ""}
-                  enrolled={false}
+                  enrolled={enrolledCourseIds.has(course.id)}
+                  onEnroll={(courseId) => enrollMutation.mutate(courseId)}
+                  isEnrolling={enrollMutation.isPending}
                 />
               ))}
             </div>
