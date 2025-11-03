@@ -45,12 +45,12 @@ export default function HeroSection() {
                 className="text-[36px] md:text-[40px] leading-[44px] md:leading-[48px] font-bold tracking-tight"
                 data-testid="text-hero-title"
               >
-                Learn Smarter, Not Harder.{" "}
-                <span className="text-primary">Calendar-First</span> Executive Development.
+                Executive Learning,{" "}
+                <span className="text-primary">Automatically Scheduled</span> Around Your Life.
               </h1>
               <p className="text-lg leading-7 text-muted-foreground max-w-[540px]" data-testid="text-hero-subtitle">
-                AI-powered course recommendations meet automatic scheduling. 
-                Your learning goals, seamlessly integrated into your busy calendar.
+                AI matches you with the right courses, then finds time in your calendar to actually take them. 
+                No more abandoned learning goals.
               </p>
             </div>
 
