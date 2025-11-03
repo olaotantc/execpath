@@ -9,15 +9,17 @@ import Dashboard from "@/pages/Dashboard";
 import CoursesPage from "@/pages/CoursesPage";
 import CalendarPage from "@/pages/CalendarPage";
 import GoalsPage from "@/pages/GoalsPage";
+import MyPathPage from "@/pages/MyPathPage";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={LandingPage} />
       <Route path="/dashboard" component={Dashboard} />
+      <Route path="/goals" component={GoalsPage} />
+      <Route path="/my-path" component={MyPathPage} />
       <Route path="/courses" component={CoursesPage} />
       <Route path="/calendar" component={CalendarPage} />
-      <Route path="/goals" component={GoalsPage} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -47,6 +47,9 @@ export default function Navbar() {
               <Link href="/goals" className="text-sm font-medium text-foreground hover-elevate active-elevate-2 px-3 py-2 rounded-md" data-testid="link-goals">
                 Goals
               </Link>
+              <Link href="/my-path" className="text-sm font-medium text-foreground hover-elevate active-elevate-2 px-3 py-2 rounded-md" data-testid="link-mypath">
+                My Path
+              </Link>
               <Link href="/courses" className="text-sm font-medium text-foreground hover-elevate active-elevate-2 px-3 py-2 rounded-md" data-testid="link-courses">
                 Courses
               </Link>

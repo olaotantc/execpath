@@ -107,6 +107,7 @@ export default function CoursesPage() {
                   duration={course.duration}
                   level={course.level as "Beginner" | "Intermediate" | "Advanced"}
                   description={course.description || ""}
+                  url={course.url || undefined}
                   enrolled={enrolledCourseIds.has(course.id)}
                   onEnroll={(courseId) => enrollMutation.mutate(courseId)}
                   isEnrolling={enrollMutation.isPending}

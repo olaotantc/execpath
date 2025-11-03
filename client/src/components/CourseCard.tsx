@@ -1,7 +1,7 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Clock, BookOpen, Calendar } from "lucide-react";
+import { Clock, BookOpen, Calendar, ExternalLink } from "lucide-react";
 
 interface CourseCardProps {
   courseId: number;
@@ -10,6 +10,7 @@ interface CourseCardProps {
   duration: string;
   level: "Beginner" | "Intermediate" | "Advanced";
   description: string;
+  url?: string;
   enrolled?: boolean;
   onEnroll?: (courseId: number) => void;
   isEnrolling?: boolean;
@@ -22,6 +23,7 @@ export default function CourseCard({
   duration,
   level,
   description,
+  url,
   enrolled = false,
   onEnroll,
   isEnrolling = false
@@ -63,9 +65,17 @@ export default function CourseCard({
 
           <div className="flex gap-2">
             {enrolled ? (
-              <Button className="flex-1" variant="outline" data-testid="button-continue">
-                <BookOpen className="h-4 w-4 mr-2" />
-                Continue Learning
+              <Button 
+                className="flex-1" 
+                variant="outline" 
+                asChild
+                data-testid="button-continue"
+              >
+                <a href={url} target="_blank" rel="noopener noreferrer">
+                  <BookOpen className="h-4 w-4 mr-2" />
+                  Continue Learning
+                  <ExternalLink className="h-3 w-3 ml-2" />
+                </a>
               </Button>
             ) : (
               <>
