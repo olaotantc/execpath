@@ -389,6 +389,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const saved = await storage.createRecommendation({
             userId,
             courseId: rec.courseId,
+            matchScore: 75, // Default score for AI recommendations
             reasoning: rec.reasoning,
           });
           savedRecommendations.push(saved);

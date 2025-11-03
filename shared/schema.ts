@@ -102,6 +102,8 @@ export const insertGoalSchema = createInsertSchema(goals).omit({
   id: true,
   createdAt: true,
   progress: true,
+}).extend({
+  deadline: z.string().transform((val) => val ? new Date(val) : null).pipe(z.date().nullable()).optional(),
 });
 
 export const insertMilestoneSchema = createInsertSchema(milestones).omit({
@@ -125,6 +127,9 @@ export const insertStudyBlockSchema = createInsertSchema(studyBlocks).omit({
   id: true,
   createdAt: true,
   completed: true,
+}).extend({
+  startTime: z.union([z.date(), z.string().transform((val) => new Date(val))]),
+  endTime: z.union([z.date(), z.string().transform((val) => new Date(val))]),
 });
 
 export const insertRecommendationSchema = createInsertSchema(recommendations).omit({
