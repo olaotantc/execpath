@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
 import {
   insertGoalSchema,
   insertMilestoneSchema,
@@ -8,24 +9,40 @@ import {
   insertEnrollmentSchema,
   insertStudyBlockSchema,
   insertRecommendationSchema,
+  studyBlocks,
 } from "@shared/schema";
 import { z } from "zod";
-
-// Temporary: Mock user ID until auth is implemented
-const TEMP_USER_ID = 1;
+import { db } from "../db/index";
+import { eq } from "drizzle-orm";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Setup authentication
+  await setupAuth(app);
+
+  // Auth endpoint
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
   // Goals endpoints
-  app.get("/api/goals", async (req: Request, res: Response) => {
-    const goals = await storage.getGoalsByUserId(TEMP_USER_ID);
+  app.get("/api/goals", isAuthenticated, async (req: any, res: Response) => {
+    const userId = req.user.claims.sub;
+    const goals = await storage.getGoalsByUserId(userId);
     res.json(goals);
   });
 
-  app.post("/api/goals", async (req: Request, res: Response) => {
+  app.post("/api/goals", isAuthenticated, async (req: any, res: Response) => {
     try {
+      const userId = req.user.claims.sub;
       const validated = insertGoalSchema.parse({
         ...req.body,
-        userId: TEMP_USER_ID,
+        userId,
       });
       const goal = await storage.createGoal(validated);
       res.json(goal);
@@ -37,38 +54,66 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/goals/:id", async (req: Request, res: Response) => {
+  app.get("/api/goals/:id", isAuthenticated, async (req: any, res: Response) => {
     const goal = await storage.getGoalById(parseInt(req.params.id));
     if (!goal) {
       return res.status(404).json({ message: "Goal not found" });
     }
+    // Verify ownership
+    if (goal.userId !== req.user.claims.sub) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
     res.json(goal);
   });
 
-  app.patch("/api/goals/:id", async (req: Request, res: Response) => {
-    const goal = await storage.updateGoal(parseInt(req.params.id), req.body);
+  app.patch("/api/goals/:id", isAuthenticated, async (req: any, res: Response) => {
+    const goal = await storage.getGoalById(parseInt(req.params.id));
     if (!goal) {
       return res.status(404).json({ message: "Goal not found" });
     }
-    res.json(goal);
+    // Verify ownership
+    if (goal.userId !== req.user.claims.sub) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    const updated = await storage.updateGoal(parseInt(req.params.id), req.body);
+    res.json(updated);
   });
 
-  app.delete("/api/goals/:id", async (req: Request, res: Response) => {
-    const deleted = await storage.deleteGoal(parseInt(req.params.id));
-    if (!deleted) {
+  app.delete("/api/goals/:id", isAuthenticated, async (req: any, res: Response) => {
+    const goal = await storage.getGoalById(parseInt(req.params.id));
+    if (!goal) {
       return res.status(404).json({ message: "Goal not found" });
     }
+    // Verify ownership
+    if (goal.userId !== req.user.claims.sub) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    const deleted = await storage.deleteGoal(parseInt(req.params.id));
     res.json({ success: true });
   });
 
   // Milestones endpoints
-  app.get("/api/goals/:goalId/milestones", async (req: Request, res: Response) => {
+  app.get("/api/goals/:goalId/milestones", isAuthenticated, async (req: any, res: Response) => {
+    const goal = await storage.getGoalById(parseInt(req.params.goalId));
+    if (!goal) {
+      return res.status(404).json({ message: "Goal not found" });
+    }
+    if (goal.userId !== req.user.claims.sub) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
     const milestones = await storage.getMilestonesByGoalId(parseInt(req.params.goalId));
     res.json(milestones);
   });
 
-  app.post("/api/goals/:goalId/milestones", async (req: Request, res: Response) => {
+  app.post("/api/goals/:goalId/milestones", isAuthenticated, async (req: any, res: Response) => {
     try {
+      const goal = await storage.getGoalById(parseInt(req.params.goalId));
+      if (!goal) {
+        return res.status(404).json({ message: "Goal not found" });
+      }
+      if (goal.userId !== req.user.claims.sub) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
       const validated = insertMilestoneSchema.parse({
         ...req.body,
         goalId: parseInt(req.params.goalId),
@@ -83,31 +128,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/milestones/:id", async (req: Request, res: Response) => {
-    const milestone = await storage.updateMilestone(parseInt(req.params.id), req.body);
+  app.patch("/api/milestones/:id", isAuthenticated, async (req: any, res: Response) => {
+    const milestone = await storage.getMilestoneById(parseInt(req.params.id));
     if (!milestone) {
       return res.status(404).json({ message: "Milestone not found" });
     }
-    res.json(milestone);
+    const goal = await storage.getGoalById(milestone.goalId);
+    if (!goal || goal.userId !== req.user.claims.sub) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    const updated = await storage.updateMilestone(parseInt(req.params.id), req.body);
+    res.json(updated);
   });
 
-  app.post("/api/milestones/:id/toggle", async (req: Request, res: Response) => {
-    const milestone = await storage.toggleMilestoneComplete(parseInt(req.params.id));
+  app.post("/api/milestones/:id/toggle", isAuthenticated, async (req: any, res: Response) => {
+    const milestone = await storage.getMilestoneById(parseInt(req.params.id));
     if (!milestone) {
       return res.status(404).json({ message: "Milestone not found" });
     }
-    res.json(milestone);
+    const goal = await storage.getGoalById(milestone.goalId);
+    if (!goal || goal.userId !== req.user.claims.sub) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    const updated = await storage.toggleMilestoneComplete(parseInt(req.params.id));
+    res.json(updated);
   });
 
-  app.delete("/api/milestones/:id", async (req: Request, res: Response) => {
+  app.delete("/api/milestones/:id", isAuthenticated, async (req: any, res: Response) => {
+    const milestone = await storage.getMilestoneById(parseInt(req.params.id));
+    if (!milestone) {
+      return res.status(404).json({ message: "Milestone not found" });
+    }
+    const goal = await storage.getGoalById(milestone.goalId);
+    if (!goal || goal.userId !== req.user.claims.sub) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
     const deleted = await storage.deleteMilestone(parseInt(req.params.id));
-    if (!deleted) {
-      return res.status(404).json({ message: "Milestone not found" });
-    }
     res.json({ success: true });
   });
 
-  // Courses endpoints
+  // Courses endpoints (read-only catalog - courses are seeded/managed by admins)
   app.get("/api/courses", async (req: Request, res: Response) => {
     const query = req.query.q as string | undefined;
     
@@ -128,30 +188,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(course);
   });
 
-  app.post("/api/courses", async (req: Request, res: Response) => {
-    try {
-      const validated = insertCourseSchema.parse(req.body);
-      const course = await storage.createCourse(validated);
-      res.json(course);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ message: "Validation error", errors: error.errors });
-      }
-      throw error;
-    }
-  });
-
   // Enrollments endpoints
-  app.get("/api/enrollments", async (req: Request, res: Response) => {
-    const enrollments = await storage.getEnrollmentsByUserId(TEMP_USER_ID);
+  app.get("/api/enrollments", isAuthenticated, async (req: any, res: Response) => {
+    const userId = req.user.claims.sub;
+    const enrollments = await storage.getEnrollmentsByUserId(userId);
     res.json(enrollments);
   });
 
-  app.post("/api/enrollments", async (req: Request, res: Response) => {
+  app.post("/api/enrollments", isAuthenticated, async (req: any, res: Response) => {
     try {
+      const userId = req.user.claims.sub;
       const validated = insertEnrollmentSchema.parse({
         ...req.body,
-        userId: TEMP_USER_ID,
+        userId,
       });
       const enrollment = await storage.createEnrollment(validated);
       res.json(enrollment);
@@ -163,47 +212,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/enrollments/:id/progress", async (req: Request, res: Response) => {
+  app.patch("/api/enrollments/:id/progress", isAuthenticated, async (req: any, res: Response) => {
     const { progress } = req.body;
     if (typeof progress !== "number" || progress < 0 || progress > 100) {
       return res.status(400).json({ message: "Progress must be a number between 0 and 100" });
     }
     
-    const enrollment = await storage.updateEnrollmentProgress(parseInt(req.params.id), progress);
+    const enrollment = await storage.getEnrollmentById(parseInt(req.params.id));
     if (!enrollment) {
       return res.status(404).json({ message: "Enrollment not found" });
     }
-    res.json(enrollment);
+    if (enrollment.userId !== req.user.claims.sub) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    
+    const updated = await storage.updateEnrollmentProgress(parseInt(req.params.id), progress);
+    res.json(updated);
   });
 
-  app.patch("/api/enrollments/:id/status", async (req: Request, res: Response) => {
+  app.patch("/api/enrollments/:id/status", isAuthenticated, async (req: any, res: Response) => {
     const { status } = req.body;
-    const enrollment = await storage.updateEnrollmentStatus(parseInt(req.params.id), status);
+    
+    const enrollment = await storage.getEnrollmentById(parseInt(req.params.id));
     if (!enrollment) {
       return res.status(404).json({ message: "Enrollment not found" });
     }
-    res.json(enrollment);
+    if (enrollment.userId !== req.user.claims.sub) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    
+    const updated = await storage.updateEnrollmentStatus(parseInt(req.params.id), status);
+    res.json(updated);
   });
 
   // Study Blocks endpoints
-  app.get("/api/study-blocks", async (req: Request, res: Response) => {
+  app.get("/api/study-blocks", isAuthenticated, async (req: any, res: Response) => {
+    const userId = req.user.claims.sub;
     const start = req.query.start ? new Date(req.query.start as string) : undefined;
     const end = req.query.end ? new Date(req.query.end as string) : undefined;
     
     if (start && end) {
-      const blocks = await storage.getStudyBlocksByDateRange(TEMP_USER_ID, start, end);
+      const blocks = await storage.getStudyBlocksByDateRange(userId, start, end);
       return res.json(blocks);
     }
     
-    const blocks = await storage.getStudyBlocksByUserId(TEMP_USER_ID);
+    const blocks = await storage.getStudyBlocksByUserId(userId);
     res.json(blocks);
   });
 
-  app.post("/api/study-blocks", async (req: Request, res: Response) => {
+  app.post("/api/study-blocks", isAuthenticated, async (req: any, res: Response) => {
     try {
+      const userId = req.user.claims.sub;
       const validated = insertStudyBlockSchema.parse({
         ...req.body,
-        userId: TEMP_USER_ID,
+        userId,
         startTime: new Date(req.body.startTime),
         endTime: new Date(req.body.endTime),
       });
@@ -217,45 +279,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/study-blocks/:id", async (req: Request, res: Response) => {
+  app.patch("/api/study-blocks/:id", isAuthenticated, async (req: any, res: Response) => {
+    const block = await db.select().from(studyBlocks).where(eq(studyBlocks.id, parseInt(req.params.id)));
+    if (!block.length) {
+      return res.status(404).json({ message: "Study block not found" });
+    }
+    if (block[0].userId !== req.user.claims.sub) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    
     const updates = { ...req.body };
     if (updates.startTime) updates.startTime = new Date(updates.startTime);
     if (updates.endTime) updates.endTime = new Date(updates.endTime);
     
-    const block = await storage.updateStudyBlock(parseInt(req.params.id), updates);
-    if (!block) {
-      return res.status(404).json({ message: "Study block not found" });
-    }
-    res.json(block);
+    const updated = await storage.updateStudyBlock(parseInt(req.params.id), updates);
+    res.json(updated);
   });
 
-  app.post("/api/study-blocks/:id/toggle", async (req: Request, res: Response) => {
-    const block = await storage.toggleStudyBlockComplete(parseInt(req.params.id));
-    if (!block) {
+  app.post("/api/study-blocks/:id/toggle", isAuthenticated, async (req: any, res: Response) => {
+    const block = await db.select().from(studyBlocks).where(eq(studyBlocks.id, parseInt(req.params.id)));
+    if (!block.length) {
       return res.status(404).json({ message: "Study block not found" });
     }
-    res.json(block);
+    if (block[0].userId !== req.user.claims.sub) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    
+    const updated = await storage.toggleStudyBlockComplete(parseInt(req.params.id));
+    res.json(updated);
   });
 
-  app.delete("/api/study-blocks/:id", async (req: Request, res: Response) => {
+  app.delete("/api/study-blocks/:id", isAuthenticated, async (req: any, res: Response) => {
+    const block = await db.select().from(studyBlocks).where(eq(studyBlocks.id, parseInt(req.params.id)));
+    if (!block.length) {
+      return res.status(404).json({ message: "Study block not found" });
+    }
+    if (block[0].userId !== req.user.claims.sub) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    
     const deleted = await storage.deleteStudyBlock(parseInt(req.params.id));
-    if (!deleted) {
-      return res.status(404).json({ message: "Study block not found" });
-    }
     res.json({ success: true });
   });
 
   // Recommendations endpoints
-  app.get("/api/recommendations", async (req: Request, res: Response) => {
-    const recommendations = await storage.getRecommendationsByUserId(TEMP_USER_ID);
+  app.get("/api/recommendations", isAuthenticated, async (req: any, res: Response) => {
+    const userId = req.user.claims.sub;
+    const recommendations = await storage.getRecommendationsByUserId(userId);
     res.json(recommendations);
   });
 
-  app.post("/api/recommendations", async (req: Request, res: Response) => {
+  app.post("/api/recommendations", isAuthenticated, async (req: any, res: Response) => {
     try {
+      const userId = req.user.claims.sub;
       const validated = insertRecommendationSchema.parse({
         ...req.body,
-        userId: TEMP_USER_ID,
+        userId,
       });
       const recommendation = await storage.createRecommendation(validated);
       res.json(recommendation);
@@ -267,11 +346,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/recommendations/:id", async (req: Request, res: Response) => {
-    const deleted = await storage.deleteRecommendation(parseInt(req.params.id));
-    if (!deleted) {
+  app.delete("/api/recommendations/:id", isAuthenticated, async (req: any, res: Response) => {
+    const recommendation = await storage.getRecommendationById(parseInt(req.params.id));
+    if (!recommendation) {
       return res.status(404).json({ message: "Recommendation not found" });
     }
+    if (recommendation.userId !== req.user.claims.sub) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    const deleted = await storage.deleteRecommendation(parseInt(req.params.id));
     res.json({ success: true });
   });
 

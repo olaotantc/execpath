@@ -1,5 +1,5 @@
 import type {
-  User, InsertUser,
+  User, InsertUser, UpsertUser,
   Goal, InsertGoal,
   Milestone, InsertMilestone,
   Course, InsertCourse,
@@ -9,14 +9,13 @@ import type {
 } from "@shared/schema";
 
 export interface IStorage {
-  // Users
-  createUser(user: InsertUser): Promise<User>;
-  getUserByReplitId(replitId: string): Promise<User | undefined>;
-  getUserById(id: number): Promise<User | undefined>;
+  // Users (required for Replit Auth)
+  getUser(id: string): Promise<User | undefined>;
+  upsertUser(user: UpsertUser): Promise<User>;
 
   // Goals
   createGoal(goal: InsertGoal): Promise<Goal>;
-  getGoalsByUserId(userId: number): Promise<Goal[]>;
+  getGoalsByUserId(userId: string): Promise<Goal[]>;
   getGoalById(id: number): Promise<Goal | undefined>;
   updateGoal(id: number, updates: Partial<InsertGoal>): Promise<Goal | undefined>;
   updateGoalProgress(id: number, progress: number): Promise<Goal | undefined>;
@@ -25,6 +24,7 @@ export interface IStorage {
   // Milestones
   createMilestone(milestone: InsertMilestone): Promise<Milestone>;
   getMilestonesByGoalId(goalId: number): Promise<Milestone[]>;
+  getMilestoneById(id: number): Promise<Milestone | undefined>;
   updateMilestone(id: number, updates: Partial<InsertMilestone>): Promise<Milestone | undefined>;
   toggleMilestoneComplete(id: number): Promise<Milestone | undefined>;
   deleteMilestone(id: number): Promise<boolean>;
@@ -37,22 +37,23 @@ export interface IStorage {
 
   // Enrollments
   createEnrollment(enrollment: InsertEnrollment): Promise<Enrollment>;
-  getEnrollmentsByUserId(userId: number): Promise<Enrollment[]>;
+  getEnrollmentsByUserId(userId: string): Promise<Enrollment[]>;
   getEnrollmentById(id: number): Promise<Enrollment | undefined>;
   updateEnrollmentProgress(id: number, progress: number): Promise<Enrollment | undefined>;
   updateEnrollmentStatus(id: number, status: string): Promise<Enrollment | undefined>;
 
   // Study Blocks
   createStudyBlock(block: InsertStudyBlock): Promise<StudyBlock>;
-  getStudyBlocksByUserId(userId: number): Promise<StudyBlock[]>;
-  getStudyBlocksByDateRange(userId: number, start: Date, end: Date): Promise<StudyBlock[]>;
+  getStudyBlocksByUserId(userId: string): Promise<StudyBlock[]>;
+  getStudyBlocksByDateRange(userId: string, start: Date, end: Date): Promise<StudyBlock[]>;
   updateStudyBlock(id: number, updates: Partial<InsertStudyBlock>): Promise<StudyBlock | undefined>;
   toggleStudyBlockComplete(id: number): Promise<StudyBlock | undefined>;
   deleteStudyBlock(id: number): Promise<boolean>;
 
   // Recommendations
   createRecommendation(rec: InsertRecommendation): Promise<Recommendation>;
-  getRecommendationsByUserId(userId: number): Promise<Recommendation[]>;
+  getRecommendationsByUserId(userId: string): Promise<Recommendation[]>;
+  getRecommendationById(id: number): Promise<Recommendation | undefined>;
   deleteRecommendation(id: number): Promise<boolean>;
 }
 
@@ -63,19 +64,24 @@ import {
 import { eq, and, gte, lte, ilike, or } from "drizzle-orm";
 
 export class DatabaseStorage implements IStorage {
-  // Users
-  async createUser(user: InsertUser): Promise<User> {
-    const [newUser] = await db.insert(users).values(user).returning();
-    return newUser;
-  }
-
-  async getUserByReplitId(replitId: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.replitId, replitId));
+  // Users (required for Replit Auth)
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;
   }
 
-  async getUserById(id: number): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.id, id));
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
     return user;
   }
 
@@ -85,7 +91,7 @@ export class DatabaseStorage implements IStorage {
     return newGoal;
   }
 
-  async getGoalsByUserId(userId: number): Promise<Goal[]> {
+  async getGoalsByUserId(userId: string): Promise<Goal[]> {
     return await db.select().from(goals).where(eq(goals.userId, userId));
   }
 
@@ -117,6 +123,11 @@ export class DatabaseStorage implements IStorage {
 
   async getMilestonesByGoalId(goalId: number): Promise<Milestone[]> {
     return await db.select().from(milestones).where(eq(milestones.goalId, goalId));
+  }
+
+  async getMilestoneById(id: number): Promise<Milestone | undefined> {
+    const [milestone] = await db.select().from(milestones).where(eq(milestones.id, id));
+    return milestone;
   }
 
   async updateMilestone(id: number, updates: Partial<InsertMilestone>): Promise<Milestone | undefined> {
@@ -171,7 +182,7 @@ export class DatabaseStorage implements IStorage {
     return newEnrollment;
   }
 
-  async getEnrollmentsByUserId(userId: number): Promise<Enrollment[]> {
+  async getEnrollmentsByUserId(userId: string): Promise<Enrollment[]> {
     return await db.select().from(enrollments).where(eq(enrollments.userId, userId));
   }
 
@@ -196,11 +207,11 @@ export class DatabaseStorage implements IStorage {
     return newBlock;
   }
 
-  async getStudyBlocksByUserId(userId: number): Promise<StudyBlock[]> {
+  async getStudyBlocksByUserId(userId: string): Promise<StudyBlock[]> {
     return await db.select().from(studyBlocks).where(eq(studyBlocks.userId, userId));
   }
 
-  async getStudyBlocksByDateRange(userId: number, start: Date, end: Date): Promise<StudyBlock[]> {
+  async getStudyBlocksByDateRange(userId: string, start: Date, end: Date): Promise<StudyBlock[]> {
     return await db.select().from(studyBlocks).where(
       and(
         eq(studyBlocks.userId, userId),
@@ -236,8 +247,13 @@ export class DatabaseStorage implements IStorage {
     return newRec;
   }
 
-  async getRecommendationsByUserId(userId: number): Promise<Recommendation[]> {
+  async getRecommendationsByUserId(userId: string): Promise<Recommendation[]> {
     return await db.select().from(recommendations).where(eq(recommendations.userId, userId));
+  }
+
+  async getRecommendationById(id: number): Promise<Recommendation | undefined> {
+    const [recommendation] = await db.select().from(recommendations).where(eq(recommendations.id, id));
+    return recommendation;
   }
 
   async deleteRecommendation(id: number): Promise<boolean> {

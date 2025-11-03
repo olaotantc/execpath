@@ -1,19 +1,33 @@
-import { pgTable, text, serial, integer, timestamp, boolean, json } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, timestamp, boolean, json, varchar, jsonb, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { sql } from "drizzle-orm";
 
+// Session storage table (required for Replit Auth)
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)],
+);
+
+// User storage table (required for Replit Auth)
 export const users = pgTable("users", {
-  id: serial("id").primaryKey(),
-  replitId: text("replit_id").unique().notNull(),
-  email: text("email").notNull(),
-  name: text("name").notNull(),
-  avatarUrl: text("avatar_url"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const goals = pgTable("goals", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").references(() => users.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
   title: text("title").notNull(),
   description: text("description").notNull(),
   deadline: timestamp("deadline"),
@@ -46,7 +60,7 @@ export const courses = pgTable("courses", {
 
 export const enrollments = pgTable("enrollments", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").references(() => users.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
   courseId: integer("course_id").references(() => courses.id).notNull(),
   goalId: integer("goal_id").references(() => goals.id),
   status: text("status").notNull().default("active"), // active, completed, paused
@@ -56,7 +70,7 @@ export const enrollments = pgTable("enrollments", {
 
 export const studyBlocks = pgTable("study_blocks", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").references(() => users.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
   enrollmentId: integer("enrollment_id").references(() => enrollments.id),
   title: text("title").notNull(),
   startTime: timestamp("start_time").notNull(),
@@ -68,7 +82,7 @@ export const studyBlocks = pgTable("study_blocks", {
 
 export const recommendations = pgTable("recommendations", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").references(() => users.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
   courseId: integer("course_id").references(() => courses.id).notNull(),
   goalId: integer("goal_id").references(() => goals.id),
   matchScore: integer("match_score").notNull(), // 0-100
@@ -77,10 +91,12 @@ export const recommendations = pgTable("recommendations", {
 });
 
 // Insert Schemas
-export const insertUserSchema = createInsertSchema(users).omit({
-  id: true,
+export const upsertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
+  updatedAt: true,
 });
+
+export const insertUserSchema = upsertUserSchema.omit({ id: true });
 
 export const insertGoalSchema = createInsertSchema(goals).omit({
   id: true,
@@ -117,6 +133,7 @@ export const insertRecommendationSchema = createInsertSchema(recommendations).om
 });
 
 // Types
+export type UpsertUser = z.infer<typeof upsertUserSchema>;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
