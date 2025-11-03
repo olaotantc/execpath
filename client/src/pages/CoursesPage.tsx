@@ -4,61 +4,23 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, Filter } from "lucide-react";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { Course } from "@shared/schema";
 
 export default function CoursesPage() {
   const [searchQuery, setSearchQuery] = useState("");
 
-  //todo: remove mock functionality
-  const courses = [
-    {
-      title: "Strategic Leadership in Modern Organizations",
-      provider: "Harvard Business School",
-      duration: "6 weeks",
-      level: "Advanced" as const,
-      description: "Learn to navigate complex organizational challenges and drive strategic change in dynamic business environments.",
-      enrolled: false
-    },
-    {
-      title: "Data Analytics for Executives",
-      provider: "MIT Sloan",
-      duration: "4 weeks",
-      level: "Intermediate" as const,
-      description: "Master data-driven decision making with practical analytics frameworks tailored for business leaders.",
-      enrolled: true
-    },
-    {
-      title: "Effective Communication Skills",
-      provider: "Stanford Online",
-      duration: "3 weeks",
-      level: "Beginner" as const,
-      description: "Enhance your presentation, negotiation, and interpersonal communication abilities.",
-      enrolled: false
-    },
-    {
-      title: "Innovation and Entrepreneurship",
-      provider: "Wharton",
-      duration: "8 weeks",
-      level: "Advanced" as const,
-      description: "Develop frameworks for identifying opportunities and driving innovation within organizations.",
-      enrolled: false
-    },
-    {
-      title: "Financial Management Essentials",
-      provider: "Coursera",
-      duration: "5 weeks",
-      level: "Intermediate" as const,
-      description: "Understand financial statements, budgeting, and investment analysis for strategic planning.",
-      enrolled: false
-    },
-    {
-      title: "Team Leadership & Development",
-      provider: "LinkedIn Learning",
-      duration: "4 weeks",
-      level: "Intermediate" as const,
-      description: "Build high-performing teams through effective coaching, motivation, and conflict resolution.",
-      enrolled: true
-    }
-  ];
+  const { data: courses = [], isLoading } = useQuery<Course[]>({
+    queryKey: ["/api/courses"],
+  });
+
+  const filteredCourses = courses.filter((course) =>
+    searchQuery
+      ? course.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        course.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        course.provider.toLowerCase().includes(searchQuery.toLowerCase())
+      : true
+  );
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -94,12 +56,32 @@ export default function CoursesPage() {
             </Button>
           </div>
 
-          {/* Course Grid */}
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {courses.map((course, index) => (
-              <CourseCard key={index} {...course} />
-            ))}
-          </div>
+          {/* Courses Grid */}
+          {isLoading ? (
+            <div className="text-center py-12">
+              <p className="text-muted-foreground">Loading courses...</p>
+            </div>
+          ) : filteredCourses.length === 0 ? (
+            <div className="text-center py-12">
+              <p className="text-muted-foreground">
+                {searchQuery ? `No courses found matching "${searchQuery}"` : "No courses available"}
+              </p>
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredCourses.map((course) => (
+                <CourseCard
+                  key={course.id}
+                  title={course.title}
+                  provider={course.provider}
+                  duration={course.duration}
+                  level={course.level as "Beginner" | "Intermediate" | "Advanced"}
+                  description={course.description || ""}
+                  enrolled={false}
+                />
+              ))}
+            </div>
+          )}
         </div>
       </main>
     </div>

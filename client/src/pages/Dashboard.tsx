@@ -3,33 +3,56 @@ import DashboardStats from "@/components/DashboardStats";
 import GoalCard from "@/components/GoalCard";
 import UpcomingStudyBlocks from "@/components/UpcomingStudyBlocks";
 import RecommendationsPanel from "@/components/RecommendationsPanel";
-import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
+import CreateGoalDialog from "@/components/CreateGoalDialog";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
+import { isUnauthorizedError } from "@/lib/authUtils";
+import { useLocation } from "wouter";
+import type { Goal } from "@shared/schema";
+import { format } from "date-fns";
 
 export default function Dashboard() {
-  //todo: remove mock functionality
-  const activeGoals = [
-    {
-      title: "Master Executive Leadership",
-      description:
-        "Develop strategic thinking, team management, and decision-making skills",
-      progress: 65,
-      deadline: "Dec 31, 2024",
-      milestones: 8,
-      completedMilestones: 5,
-      status: "active" as const,
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const [, setLocation] = useLocation();
+
+  const { data: goals = [], isLoading: goalsLoading } = useQuery<Goal[]>({
+    queryKey: ["/api/goals"],
+    enabled: isAuthenticated,
+    retry: (failureCount, error) => {
+      if (isUnauthorizedError(error as Error)) {
+        return false;
+      }
+      return failureCount < 3;
     },
-    {
-      title: "Data-Driven Decision Making",
-      description:
-        "Learn to leverage analytics and data science for business strategy",
-      progress: 30,
-      deadline: "Jan 15, 2025",
-      milestones: 6,
-      completedMilestones: 2,
-      status: "active" as const,
-    },
-  ];
+  });
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Navbar />
+        <main className="flex-1 bg-background flex items-center justify-center">
+          <div className="text-center">
+            <p className="text-muted-foreground">Loading...</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    setLocation("/");
+    return null;
+  }
+
+  const activeGoals = goals
+    .filter((goal) => goal.status === "active")
+    .map((goal) => ({
+      ...goal,
+      deadline: goal.deadline ? format(new Date(goal.deadline), "MMM dd, yyyy") : "No deadline",
+      milestones: 0,
+      completedMilestones: 0,
+      status: goal.status as "active" | "completed" | "paused",
+    }));
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -53,10 +76,7 @@ export default function Dashboard() {
                     Track your progress and continue your learning journey
                   </p>
                 </div>
-                <Button data-testid="button-new-goal">
-                  <Plus className="h-4 w-4 mr-2" />
-                  New Goal
-                </Button>
+                <CreateGoalDialog />
               </div>
 
               {/* Stats Cards */}
@@ -67,11 +87,26 @@ export default function Dashboard() {
                 <h2 className="text-[18px] leading-[26px] font-semibold mb-4">
                   Active Goals
                 </h2>
-                <div className="grid md:grid-cols-2 gap-4">
-                  {activeGoals.map((goal, index) => (
-                    <GoalCard key={index} {...goal} />
-                  ))}
-                </div>
+                {goalsLoading ? (
+                  <div className="text-center py-8">
+                    <p className="text-muted-foreground">Loading goals...</p>
+                  </div>
+                ) : activeGoals.length === 0 ? (
+                  <div className="text-center py-12 border border-dashed rounded-md">
+                    <p className="text-muted-foreground mb-4">No active goals yet</p>
+                    <CreateGoalDialog trigger={
+                      <button className="text-primary hover-elevate active-elevate-2 px-4 py-2 rounded-md">
+                        Create your first goal
+                      </button>
+                    } />
+                  </div>
+                ) : (
+                  <div className="grid md:grid-cols-2 gap-4">
+                    {activeGoals.map((goal) => (
+                      <GoalCard key={goal.id} {...goal} />
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Upcoming Study Blocks */}
